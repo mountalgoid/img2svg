@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Image to SVG Engine</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0a0f16;
+        --panel: #111823;
+        --line: #1f2a3a;
+        --text: #e6edf6;
+        --muted: #8a9bb2;
+        --accent: #34d399;
+        --accent-dim: #0f3d2e;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        padding: 20px 28px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 { margin: 0; font-size: 16px; letter-spacing: 0.02em; }
+      header span { color: var(--muted); font-size: 12px; }
+      main {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 20px;
+        padding: 20px 28px 32px;
+        align-items: start;
+      }
+      @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      #drop {
+        border: 1px dashed #2b3b51;
+        border-radius: 10px;
+        padding: 26px 14px;
+        text-align: center;
+        color: var(--muted);
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      #drop.hot { border-color: var(--accent); background: var(--accent-dim); color: var(--text); }
+      #drop strong { display: block; color: var(--text); font-size: 13px; margin-bottom: 4px; }
+      input[type="file"] { display: none; }
+      label { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; margin: 16px 0 6px; }
+      select, input[type="range"] { width: 100%; }
+      select {
+        background: #0c131d; color: var(--text); border: 1px solid var(--line);
+        border-radius: 8px; padding: 8px 10px; font: inherit;
+      }
+      input[type="range"] { accent-color: var(--accent); }
+      .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+      label.check {
+        display: flex; align-items: center; gap: 8px; margin-top: 16px;
+        color: var(--text); text-transform: none; letter-spacing: 0; font-size: 13px; cursor: pointer;
+      }
+      label.check input { accent-color: var(--accent); width: 15px; height: 15px; }
+      button {
+        width: 100%; margin-top: 18px; padding: 10px 14px; border: 0; border-radius: 8px;
+        background: var(--accent); color: #04120c; font: inherit; font-weight: 600; cursor: pointer;
+      }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      .hint { color: var(--muted); font-size: 11px; margin-top: 12px; line-height: 1.45; }
+      .views { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      @media (max-width: 1100px) { .views { grid-template-columns: 1fr; } }
+      .view { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+      .view h2 { margin: 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      .stage {
+        display: grid; place-items: center; min-height: 320px; max-height: 62vh;
+        background-color: #ffffff; border-radius: 10px; border: 1px solid var(--line);
+        overflow: hidden; padding: 10px;
+        background-image: linear-gradient(45deg, #e9edf3 25%, transparent 25%),
+          linear-gradient(-45deg, #e9edf3 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #e9edf3 75%),
+          linear-gradient(-45deg, transparent 75%, #e9edf3 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      }
+      .stage img, .stage object { max-width: 100%; max-height: 58vh; display: block; }
+      .meta { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; min-height: 18px; }
+      .actions { display: flex; gap: 8px; align-items: center; }
+      .actions a {
+        color: var(--accent); text-decoration: none; font-size: 12px; border: 1px solid var(--line);
+        padding: 6px 10px; border-radius: 7px;
+      }
+      .actions a:hover { border-color: var(--accent); }
+      .error { color: #f87171; font-size: 12px; min-height: 16px; }
+      code { background: #0c131d; padding: 2px 5px; border-radius: 4px; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Image → SVG Engine</h1>
+      <span>local color tracing · PNG / JPEG · no GPU</span>
+    </header>
+
+    <main>
+      <section class="panel">
+        <div id="drop" tabindex="0" role="button">
+          <strong>Drop an image here</strong>
+          or click to choose a PNG / JPEG
+        </div>
+        <input id="file" type="file" accept="image/png,image/jpeg" />
+
+        <label for="preset">Preset</label>
+        <select id="preset">
+          <option value="chart" selected>Chart / diagram</option>
+          <option value="logo">Logo / icon</option>
+          <option value="lineart">Line art</option>
+          <option value="detailed">Detailed</option>
+          <option value="photo">Photo</option>
+          <option value="ink">Ink art — lines only (cross hatch)</option>
+          <option value="inkcolor">Ink art + color blocks</option>
+        </select>
+
+        <label for="colors">Colors <span id="colorsOut">32</span></label>
+        <input id="colors" type="range" min="2" max="64" step="2" value="32" />
+
+        <label for="size">Max size <span id="sizeOut">1400 px</span></label>
+        <input id="size" type="range" min="400" max="2400" step="100" value="1400" />
+
+        <label class="check" for="transparent">
+          <input id="transparent" type="checkbox" />
+          Drop background color (transparent)
+        </label>
+
+        <button id="run" disabled>Convert to SVG</button>
+        <p class="error" id="error"></p>
+        <p class="hint">
+          The engine quantizes colors, then traces each color region into SVG paths.
+          Best for charts, screenshots, logos and diagrams. Photos become flat art.
+          Ink presets draw strokes only: parallel lines, cross hatching and contour
+          lines. The color ink preset prints flat color blocks under the line work.
+        </p>
+        <p class="hint">
+          API: <code>POST /api/convert?preset=chart&amp;colors=12</code> with the raw image as the body.
+        </p>
+      </section>
+
+      <section class="views">
+        <div class="view">
+          <h2>Original</h2>
+          <div class="stage"><img id="original" alt="Original image" /></div>
+          <div class="meta" id="originalMeta">No image yet</div>
+        </div>
+        <div class="view">
+          <h2>SVG</h2>
+          <div class="stage"><img id="result" alt="Traced SVG" /></div>
+          <div class="meta" id="resultMeta">Convert to see the result</div>
+          <div class="actions">
+            <a id="download" href="#" download="output.svg" hidden>Download SVG</a>
+            <a id="openTab" href="#" target="_blank" rel="noreferrer" hidden>Open in new tab</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const drop = $('drop');
+      const fileInput = $('file');
+      const preset = $('preset');
+      const colors = $('colors');
+      const size = $('size');
+      const run = $('run');
+      const errorBox = $('error');
+      let currentFile = null;
+      let originalUrl = null;
+      let svgUrl = null;
+
+      const presets = {
+        chart: 32, logo: 8, lineart: 2, detailed: 48, photo: 32, ink: 2, inkcolor: 8,
+      };
+
+      preset.addEventListener('change', () => {
+        colors.value = presets[preset.value] ?? 12;
+        $('colorsOut').textContent = colors.value;
+      });
+      colors.addEventListener('input', () => ($('colorsOut').textContent = colors.value));
+      size.addEventListener('input', () => ($('sizeOut').textContent = size.value + ' px'));
+
+      function setFile(file) {
+        if (!file) return;
+        if (!/^image\/(png|jpeg)$/.test(file.type)) {
+          errorBox.textContent = 'Use a PNG or JPEG image.';
+          return;
+        }
+        errorBox.textContent = '';
+        currentFile = file;
+        if (originalUrl) URL.revokeObjectURL(originalUrl);
+        originalUrl = URL.createObjectURL(file);
+        $('original').src = originalUrl;
+        $('originalMeta').textContent = `${file.name} · ${(file.size / 1024).toFixed(0)} KB`;
+        run.disabled = false;
+      }
+
+      drop.addEventListener('click', () => fileInput.click());
+      drop.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') fileInput.click();
+      });
+      fileInput.addEventListener('change', () => setFile(fileInput.files[0]));
+      ['dragenter', 'dragover'].forEach((ev) =>
+        drop.addEventListener(ev, (e) => {
+          e.preventDefault();
+          drop.classList.add('hot');
+        }),
+      );
+      ['dragleave', 'drop'].forEach((ev) =>
+        drop.addEventListener(ev, (e) => {
+          e.preventDefault();
+          drop.classList.remove('hot');
+        }),
+      );
+      drop.addEventListener('drop', (e) => setFile(e.dataTransfer.files[0]));
+      window.addEventListener('paste', (e) => {
+        const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+        if (item) setFile(item.getAsFile());
+      });
+
+      run.addEventListener('click', async () => {
+        if (!currentFile) return;
+        run.disabled = true;
+        run.textContent = 'Converting…';
+        errorBox.textContent = '';
+        const started = performance.now();
+        try {
+          const query = new URLSearchParams({ preset: preset.value, colors: colors.value, maxEdge: size.value });
+          if ($('transparent').checked) query.set('transparent', '1');
+          const res = await fetch('/api/convert?' + query, {
+            method: 'POST',
+            headers: { 'Content-Type': currentFile.type },
+            body: currentFile,
+          });
+          if (!res.ok) {
+            const body = await res.json().catch(() => ({}));
+            throw new Error(body.error || `Server returned ${res.status}.`);
+          }
+          const svg = await res.text();
+          if (svgUrl) URL.revokeObjectURL(svgUrl);
+          svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+          $('result').src = svgUrl;
+          const kb = (new Blob([svg]).size / 1024).toFixed(1);
+          $('resultMeta').textContent =
+            `${res.headers.get('X-Svg-Width')}×${res.headers.get('X-Svg-Height')} · ` +
+            `${res.headers.get('X-Svg-Paths')} shapes · ${kb} KB · ` +
+            `${((performance.now() - started) / 1000).toFixed(2)} s`;
+          $('download').href = svgUrl;
+          $('openTab').href = svgUrl;
+          $('download').hidden = false;
+          $('openTab').hidden = false;
+        } catch (err) {
+          errorBox.textContent = err.message || 'Conversion failed.';
+        } finally {
+          run.disabled = false;
+          run.textContent = 'Convert to SVG';
+        }
+      });
+    </script>
+  </body>
+</html>

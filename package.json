@@ -1,0 +1,16 @@
+{
+  "name": "img2svg-engine",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Image to SVG converter: color quantization plus shape tracing. No GPU needed.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@visioncortex/vtracer": "^1.0.0",
+    "imagetracerjs": "^1.2.6",
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0"
+  }
+}
