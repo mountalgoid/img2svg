@@ -37,3 +37,11 @@ CORS is open.
 Strokes only. No filled shapes. Cross hatching.
 Two line families: form-following and crossing at fixed angle.
 Each darker tone step adds a family between existing lines.
+Stroke gets heavier in dark areas.
+No outline iso lines above hatch.
+
+## Server
+
+node server.mjs
+# or
+node cli.mjs input.png output.svg --engine ink
