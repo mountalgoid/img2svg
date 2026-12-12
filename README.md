@@ -30,3 +30,10 @@ Drop the main background color: add &transparent=1.
 Get JSON: add &format=json.
 
 Response headers: X-Svg-Width, X-Svg-Height, X-Svg-Paths.
+CORS is open.
+
+## Ink details
+
+Strokes only. No filled shapes. Cross hatching.
+Two line families: form-following and crossing at fixed angle.
+Each darker tone step adds a family between existing lines.
