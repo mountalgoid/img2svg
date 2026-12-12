@@ -1,194 +1,162 @@
-import { PNG } from 'pngjs';
-import jpeg from 'jpeg-js';
-import ImageTracer from 'imagetracerjs';
-import vtracer from '@visioncortex/vtracer';
-import './ink.js';
+/* Image to SVG, fully in the browser. VTracer WASM, no server, no upload. */
 
-const { renderInk } = globalThis.InkArt;
-
-/*
- * Three engines:
- *  - vtracer (default): smooth spline curves, high color precision, layered shapes.
- *  - imagetracer: lighter, faster, polygon shapes. Falls back when vtracer fails.
- *  - ink: strokes only. Lines and cross hatching, no filled shapes.
- */
-
-export const PRESETS = {
-  // Logos, icons, flat art: few colors, crisp edges, smooth curves.
+const VTRACER_PRESETS = {
   logo: {
-    colors: 8,
-    vtracer: {
-      clustering: 'color-cluster', hierarchical: 'stacked', mode: 'spline',
-      filterSpeckle: 4, colorPrecision: 8, layerDifference: 8,
-      cornerThreshold: 60, lengthThreshold: 4, spliceThreshold: 45,
-      maxIterations: 10, pathPrecision: 3, optimize: 2,
-    },
-    imagetracer: {
-      numberofcolors: 8, colorsampling: 2, colorquantcycles: 3, ltres: 0.4,
-      qtres: 1, pathomit: 8, rightangleenhance: true, strokewidth: 1.4,
-      roundcoords: 1, viewbox: true, blurpasses: 1,
-    },
+    clustering: 'color-cluster', hierarchical: 'stacked', mode: 'spline',
+    filterSpeckle: 2, colorPrecision: 8, layerDifference: 4,
+    cornerThreshold: 60, lengthThreshold: 3, spliceThreshold: 45,
+    maxIterations: 12, pathPrecision: 3, optimize: 2,
   },
-  // Charts, diagrams, screenshots: thin lines and small text must survive.
   chart: {
-    colors: 32,
-    vtracer: {
-      clustering: 'color-cluster', hierarchical: 'stacked', mode: 'spline',
-      filterSpeckle: 0, colorPrecision: 8, layerDifference: 2,
-      cornerThreshold: 60, lengthThreshold: 2, spliceThreshold: 45,
-      maxIterations: 12, pathPrecision: 3, optimize: 2,
-    },
-    imagetracer: {
-      numberofcolors: 32, colorsampling: 2, colorquantcycles: 3, ltres: 0.25,
-      qtres: 0.3, pathomit: 6, rightangleenhance: true, strokewidth: 1,
-      roundcoords: 1, viewbox: true, blurpasses: 1,
-    },
+    clustering: 'color-cluster', hierarchical: 'stacked', mode: 'spline',
+    filterSpeckle: 0, colorPrecision: 8, layerDifference: 2,
+    cornerThreshold: 60, lengthThreshold: 2, spliceThreshold: 45,
+    maxIterations: 12, pathPrecision: 3, optimize: 2,
   },
-  // Black and white drawings, scans, line art: adaptive threshold.
   lineart: {
-    colors: 2,
-    vtracer: {
-      clustering: 'bw', adaptive: true, mode: 'spline', filterSpeckle: 2,
-      cornerThreshold: 60, lengthThreshold: 3, spliceThreshold: 45,
-      maxIterations: 10, pathPrecision: 3, optimize: 2,
-    },
-    imagetracer: {
-      numberofcolors: 2, colorsampling: 1, colorquantcycles: 3, ltres: 0.3,
-      qtres: 0.3, pathomit: 6, rightangleenhance: true, strokewidth: 1,
-      roundcoords: 1, viewbox: true, blurpasses: 1,
-    },
+    clustering: 'bw', adaptive: true, mode: 'spline', filterSpeckle: 2,
+    cornerThreshold: 60, lengthThreshold: 3, spliceThreshold: 45,
+    maxIterations: 12, pathPrecision: 3, optimize: 2,
   },
-  // Detailed: more colors, finer detail. Slowest.
   detailed: {
-    colors: 64,
-    vtracer: {
-      clustering: 'color-cluster', hierarchical: 'stacked', mode: 'spline',
-      filterSpeckle: 0, colorPrecision: 8, layerDifference: 2,
-      cornerThreshold: 60, lengthThreshold: 2, spliceThreshold: 45,
-      maxIterations: 12, pathPrecision: 3, optimize: 2,
-    },
-    imagetracer: {
-      numberofcolors: 64, colorsampling: 2, colorquantcycles: 3, ltres: 0.2,
-      qtres: 0.2, pathomit: 4, rightangleenhance: true, strokewidth: 0.8,
-      roundcoords: 1, viewbox: true, blurpasses: 1,
-    },
+    clustering: 'color-cluster', hierarchical: 'stacked', mode: 'spline',
+    filterSpeckle: 0, colorPrecision: 8, layerDifference: 1,
+    cornerThreshold: 62, lengthThreshold: 2, spliceThreshold: 45,
+    maxIterations: 14, pathPrecision: 4, optimize: 1,
   },
-  // Photos: posterized flat art.
   photo: {
-    colors: 64,
-    vtracer: {
-      clustering: 'color-cluster', hierarchical: 'stacked', mode: 'spline',
-      filterSpeckle: 2, colorPrecision: 6, layerDifference: 16,
-      cornerThreshold: 60, lengthThreshold: 4, spliceThreshold: 45,
-      maxIterations: 10, pathPrecision: 3, optimize: 2,
-    },
-    imagetracer: {
-      numberofcolors: 64, colorsampling: 2, colorquantcycles: 3, ltres: 0.4,
-      qtres: 0.5, pathomit: 8, rightangleenhance: true, strokewidth: 1,
-      roundcoords: 1, viewbox: true, blurpasses: 1,
-    },
-  },
-  // Ink art: strokes only. Line work on paper.
-  ink: {
-    colors: 2,
-  },
-  // Ink art + flat color blocks under the line work.
-  inkcolor: {
-    colors: 8,
+    preset: 'photo', clustering: 'color-cluster', hierarchical: 'stacked',
+    mode: 'spline', filterSpeckle: 2, colorPrecision: 8, layerDifference: 4,
+    cornerThreshold: 60, lengthThreshold: 4, spliceThreshold: 45,
+    maxIterations: 12, pathPrecision: 3, optimize: 2,
   },
 };
 
-const VTRACER_PRESETS = Object.fromEntries(
-  Object.entries(PRESETS).map(([name, p]) => [name, p.vtracer]).filter(([, v]) => v),
-);
-const IMAGETRACER_PRESETS = Object.fromEntries(
-  Object.entries(PRESETS).map(([name, p]) => [name, p.imagetracer]).filter(([, v]) => v),
-);
+const INK_PRESETS = new Set(['ink', 'inkcolor']);
 
-function buildPalette(data, colors) {
-  // Simple color quantization: collect unique colors, sort by frequency.
-  const counts = new Map();
+const IMAGETRACER_PRESETS = {
+  logo: {
+    numberofcolors: 8, colorsampling: 2, colorquantcycles: 3, ltres: 0.4,
+    qtres: 1, pathomit: 8, rightangleenhance: true, strokewidth: 1.4,
+    roundcoords: 1, viewbox: true, blurpasses: 1,
+  },
+  chart: {
+    numberofcolors: 32, colorsampling: 2, colorquantcycles: 3, ltres: 0.25,
+    qtres: 0.3, pathomit: 6, rightangleenhance: true, strokewidth: 1,
+    roundcoords: 1, viewbox: true, blurpasses: 1,
+  },
+  lineart: {
+    numberofcolors: 2, colorsampling: 0, colorquantcycles: 1, ltres: 0.2,
+    qtres: 0.2, pathomit: 6, strokewidth: 1.2, roundcoords: 1,
+    viewbox: true, blurpasses: 1,
+  },
+  detailed: {
+    numberofcolors: 64, colorsampling: 2, colorquantcycles: 3, ltres: 0.3,
+    qtres: 0.3, pathomit: 4, strokewidth: 1, roundcoords: 1,
+    viewbox: true, blurpasses: 0,
+  },
+  photo: {
+    numberofcolors: 32, colorsampling: 2, colorquantcycles: 3, ltres: 1.5,
+    qtres: 1.5, pathomit: 12, strokewidth: 1, roundcoords: 1,
+    viewbox: true, blurpasses: 2,
+  },
+};
+
+/* Palette built from the real pixels. Exact colors beat blind quantization. */
+function buildPalette(data, maxColors) {
+  const buckets = new Map();
   for (let i = 0; i < data.length; i += 4) {
-    const key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
-    counts.set(key, (counts.get(key) || 0) + 1);
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    let bucket = buckets.get(key);
+    if (!bucket) buckets.set(key, (bucket = { r: 0, g: 0, b: 0, n: 0 }));
+    bucket.r += r; bucket.g += g; bucket.b += b; bucket.n += 1;
   }
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  const palette = sorted.slice(0, colors).map(([key]) => {
-    const r = (key >> 16) & 0xff;
-    const g = (key >> 8) & 0xff;
-    const b = key & 0xff;
-    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  const ordered = [...buckets.values()]
+    .sort((a, b) => b.n - a.n)
+    .map((c) => ({
+      r: Math.round(c.r / c.n), g: Math.round(c.g / c.n), b: Math.round(c.b / c.n),
+    }));
+  const picked = [];
+  for (const color of ordered) {
+    if (picked.length >= Math.max(2, Math.min(256, maxColors))) break;
+    const close = picked.some((p) =>
+      Math.abs(p.r - color.r) + Math.abs(p.g - color.g) + Math.abs(p.b - color.b) < 24);
+    if (!close) picked.push(color);
+  }
+  const hex = (v) => v.toString(16).padStart(2, '0');
+  return picked.map((c) => `#${hex(c.r)}${hex(c.g)}${hex(c.b)}`);
+}
+
+function dropBackgroundPaths(svg, hexColor, tolerance = 10) {
+  const parse = (hex) => {
+    const v = hex.replace('#', '');
+    return {
+      r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16),
+    };
+  };
+  const target = parse(hexColor);
+  return svg.replace(/<path\b[^>]*\/>/g, (tag) => {
+    const fill = /fill="(#[0-9a-fA-F]{3,6})"/.exec(tag);
+    if (!fill) return tag;
+    let raw = fill[1].replace('#', '');
+    if (raw.length === 3) raw = raw.split('').map((c) => c + c).join('');
+    const c = {
+      r: parseInt(raw.slice(0, 2), 16), g: parseInt(raw.slice(2, 4), 16), b: parseInt(raw.slice(4, 6), 16),
+    };
+    const near = Math.abs(c.r - target.r) + Math.abs(c.g - target.g) + Math.abs(c.b - target.b) <= tolerance * 3;
+    return near ? '' : tag;
   });
-  if (palette.length === 0) palette.push('#000000');
-  return palette;
 }
 
 function blur(data, width, height, passes) {
   let src = data;
   for (let p = 0; p < passes; p++) {
-    const dst = new Uint8ClampedArray(src.length);
+    const out = new Uint8ClampedArray(src.length);
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        let r = 0, g = 0, b = 0, a = 0, n = 0;
+        let r = 0, g = 0, b = 0, n = 0;
         for (let dy = -1; dy <= 1; dy++) {
+          const sy = y + dy;
+          if (sy < 0 || sy >= height) continue;
           for (let dx = -1; dx <= 1; dx++) {
-            const xx = Math.min(width - 1, Math.max(0, x + dx));
-            const yy = Math.min(height - 1, Math.max(0, y + dy));
-            const i = (yy * width + xx) * 4;
-            r += src[i]; g += src[i + 1]; b += src[i + 2]; a += src[i + 3]; n++;
+            const sx = x + dx;
+            if (sx < 0 || sx >= width) continue;
+            const i = (sy * width + sx) * 4;
+            r += src[i]; g += src[i + 1]; b += src[i + 2]; n++;
           }
         }
-        const i = (y * width + x) * 4;
-        dst[i] = r / n; dst[i + 1] = g / n; dst[i + 2] = b / n; dst[i + 3] = a / n;
+        const o = (y * width + x) * 4;
+        out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = 255;
       }
     }
-    src = dst;
+    src = out;
   }
   return src;
 }
 
-function dropBackgroundPaths(svg, bg, tolerance = 24) {
-  // Remove paths whose color matches the background.
-  const colorRe = /fill="(#[0-9a-fA-F]{6})"/g;
-  return svg;
+let vtracerReady = null;
+
+async function ensureVtracer() {
+  if (!window.VTracerWasm) throw new Error('VTracer module is missing.');
+  if (!vtracerReady) vtracerReady = window.VTracerWasm.init('vtracer_wasm_bg.wasm');
+  await vtracerReady;
+  return window.VTracerWasm;
 }
 
-function quantize(imgData, colors) {
-  // Reduce to a palette, return indexed image data.
-  const palette = buildPalette(imgData.data, colors);
-  const out = new Uint8ClampedArray(imgData.data.length);
-  for (let i = 0; i < imgData.data.length; i += 4) {
-    const r = imgData.data[i], g = imgData.data[i + 1], b = imgData.data[i + 2], a = imgData.data[i + 3];
-    // Find nearest palette color.
-    let best = 0, bestDist = Infinity;
-    for (let p = 0; p < palette.length; p++) {
-      const pr = parseInt(palette[p].slice(1, 3), 16);
-      const pg = parseInt(palette[p].slice(3, 5), 16);
-      const pb = parseInt(palette[p].slice(5, 7), 16);
-      const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-      if (d < bestDist) { bestDist = d; best = p; }
-    }
-    const c = palette[best];
-    out[i] = parseInt(c.slice(1, 3), 16);
-    out[i + 1] = parseInt(c.slice(3, 5), 16);
-    out[i + 2] = parseInt(c.slice(5, 7), 16);
-    out[i + 3] = a;
-  }
-  return { data: out, palette };
-}
-
-function traceWithVtracer(imgData, options, colors) {
+async function traceWithVtracer(imgData, options, colors) {
+  const wasm = await ensureVtracer();
   const settings = { ...VTRACER_PRESETS[options.preset] };
-  settings.palette = buildPalette(imgData.data, colors);
-  const result = vtracer.vectorize({
-    width: imgData.width,
-    height: imgData.height,
-    data: new Uint8Array(imgData.data.buffer),
-  }, settings);
-  let svg = result.svg || result;
-  if (options.transparent) svg = dropBackgroundPaths(svg, settings.palette[0]);
-  svg = svg.replace('<svg viewBox="', `<svg width="${imgData.width}" height="${imgData.height}" viewBox="`);
-  return { svg, palette: settings.palette.length };
+  const palette = buildPalette(imgData.data, colors);
+  settings.palette = palette;
+  let svg = wasm.vectorize_rgba(
+    new Uint8Array(imgData.data.buffer, imgData.data.byteOffset, imgData.data.byteLength),
+    imgData.width,
+    imgData.height,
+    settings,
+  );
+  if (options.transparent) svg = dropBackgroundPaths(svg, palette[0]);
+  return { svg, palette: palette.length };
 }
 
 function traceWithImagetracer(imgData, options, colors) {
