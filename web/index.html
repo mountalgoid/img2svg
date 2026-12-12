@@ -93,19 +93,19 @@
 
         <label for="preset">Preset</label>
         <select id="preset">
-          <option value="chart" selected>Chart / diagram</option>
+         <option value="chart" selected>Chart / diagram</option>
           <option value="logo">Logo / icon</option>
-          <option value="lineart">Line art</option>
-          <option value="detailed">Detailed</option>
-          <option value="photo">Photo</option>
-          <option value="ink">Ink art — lines only (cross hatch)</option>
-          <option value="inkcolor">Ink art + color blocks</option>
+         <option value="lineart">Line art</option>
+         <option value="detailed">Detailed</option>
+         <option value="photo">Photo</option>
+         <option value="ink">Ink art — lines only (cross hatch)</option>
+         <option value="inkcolor">Ink art + color blocks</option>
         </select>
 
         <label for="engine">Engine</label>
         <select id="engine">
-          <option value="vtracer" selected>VTracer — smooth curves, best quality</option>
-          <option value="imagetracer">ImageTracer — fast, polygon shapes</option>
+         <option value="vtracer" selected>VTracer — smooth curves, best quality</option>
+         <option value="imagetracer">ImageTracer — fast, polygon shapes</option>
         </select>
         <p class="hint" id="inkHint" hidden>
           Ink art draws its own strokes, so the Engine choice is not used.
@@ -115,8 +115,8 @@
         <label for="colors">Colors <span id="colorsOut">32</span></label>
         <input id="colors" type="range" min="2" max="64" step="2" value="32" />
 
-        <label for="size">Max size <span id="sizeOut">1400 px</span></label>
-        <input id="size" type="range" min="400" max="2400" step="100" value="1400" />
+        <label for="size">Max size <span id="sizeOut">2048 px</span></label>
+        <input id="size" type="range" min="400" max="4096" step="128" value="2048" />
 
         <label class="check" for="transparent">
           <input id="transparent" type="checkbox" />
@@ -126,13 +126,13 @@
         <button id="run" disabled>Convert to SVG</button>
         <p class="error" id="error"></p>
         <p class="hint">
-          The engine quantizes colors, then traces each color region into SVG paths.
-          Best for charts, screenshots, logos and diagrams. Photos become flat art.
-          Detailed preset is the sharpest and the slowest.
+          VTracer fits smooth spline curves, layered shapes, and the real colors of
+          your image. Best for charts, screenshots, logos and diagrams. Photos
+          become flat art. Detailed preset is the sharpest and the slowest.
         </p>
         <p class="hint">
           Ink art uses strokes only: parallel lines, cross hatching for shading and
-          contour lines for edges. No filled shapes. “Ink art + color blocks” prints
+          contour lines for edges. No filled shapes. ‘Ink art + color blocks” prints
           flat color blocks under black line work, like a screen print.
         </p>
       </section>
@@ -144,7 +144,7 @@
           <div class="meta" id="originalMeta">No image yet</div>
         </div>
         <div class="view">
-          <h2>SVG</h2>
+          <h2>SVG<</h2>
           <div class="stage"><img id="result" alt="Traced SVG" /></div>
           <div class="meta" id="resultMeta">Convert to see the result</div>
           <div class="actions">
