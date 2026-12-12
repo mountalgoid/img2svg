@@ -20,3 +20,13 @@ cp node_modules/@visioncortex/vtracer/pkg/vtracer_wasm_bg.wasm web/
 
 - Input: PNG or JPEG, up to 40 MB.
 - Max size: 400-2400 px on the long edge.
+- Colors: 2-64 per preset.
+
+## API
+
+GET /?url=IMAGE_URL&engine=ink&scale=4
+
+Drop the main background color: add &transparent=1.
+Get JSON: add &format=json.
+
+Response headers: X-Svg-Width, X-Svg-Height, X-Svg-Paths.
